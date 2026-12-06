@@ -18,8 +18,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install PyQt6 pyinstaller
-      - run: pyinstaller --noconfirm --onefile --windowed --name DobloSMP-Launcher --icon assets/icon.ico --add-data "assets;assets" DobloSMP_Launcher_Windows.py
+      - name: Derle
+        shell: bash
+        run: |
+          echo "=== Dosyalar ==="
+          find . -path ./.git -prune -o -type f -print | head -60
+          PY=$(find . -name "DobloSMP_Launcher_Windows.py" | head -1)
+          echo "Bulunan: $PY"
+          test -n "$PY" || { echo "HATA: DobloSMP_Launcher_Windows.py repoda yok"; exit 1; }
+          python -m pip install PyQt6 pyinstaller pillow
+          python - <<'PYEOF'
+          from PIL import Image, ImageDraw
+          im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+          d = ImageDraw.Draw(im)
+          d.rounded_rectangle([0, 0, 255, 255], radius=50, fill=(229, 45, 75, 255))
+          d.rectangle([84, 64, 112, 192], fill="white")
+          d.pieslice([84, 64, 192, 192], -90, 90, fill="white")
+          d.pieslice([112, 92, 164, 164], -90, 90, fill=(229, 45, 75, 255))
+          d.rectangle([112, 92, 118, 164], fill=(229, 45, 75, 255))
+          im.save("icon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+          PYEOF
+          python -m PyInstaller --noconfirm --onefile --windowed --name DobloSMP-Launcher --icon icon.ico "$PY"
       - uses: actions/upload-artifact@v4
         with:
           name: DobloSMP-Launcher-EXE
@@ -38,12 +57,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.2'
-      - run: gradle assembleDebug --no-daemon
-        working-directory: android
+      - name: Derle
+        run: |
+          echo "=== Dosyalar ==="
+          find . -path ./.git -prune -o -type f -print | head -60
+          S=$(find . -name settings.gradle | head -1)
+          test -n "$S" || { echo "HATA: settings.gradle repoda yok (android klasoru yuklenmemis)"; exit 1; }
+          cd "$(dirname "$S")"
+          gradle assembleDebug --no-daemon --stacktrace
+      - name: APK topla
+        run: |
+          mkdir out
+          cp $(find . -name "app-debug.apk" | head -1) out/DobloSMP-Launcher.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DobloSMP-Launcher-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: out/DobloSMP-Launcher.apk
 
   iphone-web-app:
     runs-on: ubuntu-latest
@@ -53,9 +82,16 @@ jobs:
     steps:
       - name: Kodu indir
         run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+      - name: Siteyi hazirla
+        run: |
+          I=$(find . -path ./.git -prune -o -name index.html -path "*launcher*" -print | head -1)
+          test -n "$I" || { echo "HATA: launcher/index.html repoda yok"; exit 1; }
+          mkdir site
+          cp -r "$(dirname "$I")"/. site/
+          ls site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: android/app/src/main/assets/launcher
+          path: site
       - id: deploy
         uses: actions/deploy-pages@v4
         
