@@ -1,0 +1,68 @@
+name: Build Doblo SMP Launcher
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install PyQt6 pyinstaller
+      - run: pyinstaller --noconfirm --onefile --windowed --name DobloSMP-Launcher --icon assets/icon.ico --add-data "assets;assets" DobloSMP_Launcher_Windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DobloSMP-Launcher-EXE
+          path: dist/DobloSMP-Launcher.exe
+
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - run: gradle assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DobloSMP-Launcher-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  iphone-web-app:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: android/app/src/main/assets/launcher
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        
