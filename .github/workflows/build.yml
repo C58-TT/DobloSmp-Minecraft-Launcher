@@ -18,14 +18,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Zip varsa ac
+        shell: bash
+        run: |
+          Z=$(find . -path ./.git -prune -o -iname "*.zip" -print | head -1)
+          if [ -n "$Z" ]; then
+            echo "Zip bulundu: $Z"
+            python -m zipfile -e "$Z" proj
+            echo "P=proj" >> $GITHUB_ENV
+          else
+            echo "P=." >> $GITHUB_ENV
+          fi
       - name: Derle
         shell: bash
         run: |
           echo "=== Dosyalar ==="
-          find . -path ./.git -prune -o -type f -print | head -60
-          PY=$(find . -name "DobloSMP_Launcher_Windows.py" | head -1)
+          find "$P" -path ./.git -prune -o -type f -print | head -60
+          PY=$(find "$P" -name "DobloSMP_Launcher_Windows.py" | head -1)
           echo "Bulunan: $PY"
-          test -n "$PY" || { echo "HATA: DobloSMP_Launcher_Windows.py repoda yok"; exit 1; }
+          test -n "$PY" || { echo "HATA: DobloSMP_Launcher_Windows.py yok"; exit 1; }
           python -m pip install PyQt6 pyinstaller pillow
           python - <<'PYEOF'
           from PIL import Image, ImageDraw
@@ -49,6 +60,16 @@ jobs:
     steps:
       - name: Kodu indir
         run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+      - name: Zip varsa ac
+        run: |
+          Z=$(find . -path ./.git -prune -o -iname "*.zip" -print | head -1)
+          if [ -n "$Z" ]; then
+            echo "Zip bulundu: $Z"
+            unzip -q -o "$Z" -d proj
+            echo "P=proj" >> $GITHUB_ENV
+          else
+            echo "P=." >> $GITHUB_ENV
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -60,15 +81,15 @@ jobs:
       - name: Derle
         run: |
           echo "=== Dosyalar ==="
-          find . -path ./.git -prune -o -type f -print | head -60
-          S=$(find . -name settings.gradle | head -1)
-          test -n "$S" || { echo "HATA: settings.gradle repoda yok (android klasoru yuklenmemis)"; exit 1; }
+          find "$P" -path ./.git -prune -o -type f -print | head -60
+          S=$(find "$P" -name settings.gradle | head -1)
+          test -n "$S" || { echo "HATA: settings.gradle yok (android klasoru yok)"; exit 1; }
           cd "$(dirname "$S")"
           gradle assembleDebug --no-daemon --stacktrace
       - name: APK topla
         run: |
           mkdir out
-          cp $(find . -name "app-debug.apk" | head -1) out/DobloSMP-Launcher.apk
+          cp "$(find . -name app-debug.apk | head -1)" out/DobloSMP-Launcher.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DobloSMP-Launcher-APK
@@ -84,8 +105,15 @@ jobs:
         run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - name: Siteyi hazirla
         run: |
-          I=$(find . -path ./.git -prune -o -name index.html -path "*launcher*" -print | head -1)
-          test -n "$I" || { echo "HATA: launcher/index.html repoda yok"; exit 1; }
+          Z=$(find . -path ./.git -prune -o -iname "*.zip" -print | head -1)
+          P=.
+          if [ -n "$Z" ]; then
+            echo "Zip bulundu: $Z"
+            unzip -q -o "$Z" -d proj
+            P=proj
+          fi
+          I=$(find "$P" -name index.html -path "*launcher*" | head -1)
+          test -n "$I" || { echo "HATA: launcher/index.html yok"; exit 1; }
           mkdir site
           cp -r "$(dirname "$I")"/. site/
           ls site
