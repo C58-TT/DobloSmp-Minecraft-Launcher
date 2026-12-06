@@ -1,8 +1,6 @@
 name: Build Doblo SMP Launcher
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -14,10 +12,9 @@ jobs:
   windows-exe:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
+      - name: Kodu indir
+        shell: bash
+        run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -31,10 +28,8 @@ jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
+      - name: Kodu indir
+        run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -56,10 +51,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
+      - name: Kodu indir
+        run: git clone --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/upload-pages-artifact@v3
         with:
           path: android/app/src/main/assets/launcher
